@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#17284a">
+<title>سلة التمر</title>
+<meta name="claude:search" content="لعبة عربية باللمس تحرك فيها سلة لتجمع التمر الساقط من النخلة وتتفادى الحجارة. An Arabic touch arcade game: catch falling dates, dodge stones.">
+<style>
+:root{--sky:#bfe3ef;--ink:#3a2414;--card:#fff8e8;--btn:#8a3b12;--sand:#d9a95c;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--sky:#17284a;--ink:#f7e9cc;--card:#2b2036;--btn:#b9561f;--sand:#6e4d2c}}
+:root[data-theme="dark"]{color-scheme:dark;--sky:#17284a;--ink:#f7e9cc;--card:#2b2036;--btn:#b9561f;--sand:#6e4d2c}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--sky);color:var(--ink);font-family:system-ui,Tahoma,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#menu{position:fixed;inset:0;display:grid;place-content:center;text-align:center;padding:24px}
+#menu[hidden]{display:none}
+.box{background:var(--card);border-radius:20px;padding:24px 32px;max-width:300px}
+h1{margin:0 0 8px;font-size:2rem}
+p{margin:8px 0;line-height:1.6}
+button{font:inherit;font-weight:700;font-size:1.2rem;border:0;border-radius:99px;background:var(--btn);color:#fff;padding:12px 40px;margin-top:8px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="ساحة اللعب"></canvas>
+<div id="menu"><div class="box">
+<h1 id="title">سلة التمر</h1>
+<p id="msg">حرّك السلة بإصبعك. اجمع التمر وتجنّب الحجر.</p>
+<p id="best"></p>
+<button id="go">ابدأ اللعب</button>
+</div></div>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),$=id=>document.getElementById(id);
+let W,H,x,target,items,score,lives,spawn,on=false,last=0,key=0,best=0;
+try{best=+localStorage.getItem('tamr-best')||0}catch(e){}
+function showBest(){$('best').textContent=best?'أفضل نتيجة: '+best:''}
+function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);x=target=W/2}
+addEventListener('resize',size);size();showBest();
+function move(e){const r=c.getBoundingClientRect();target=e.clientX-r.left}
+c.addEventListener('pointerdown',move);c.addEventListener('pointermove',move);
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')key=-1;if(e.key==='ArrowRight')key=1});
+addEventListener('keyup',()=>key=0);
+$('go').onclick=()=>{items=[];score=0;lives=3;spawn=0;x=target=W/2;on=true;$('menu').hidden=true};
+function end(){on=false;if(score>best){best=score;try{localStorage.setItem('tamr-best',best)}catch(e){}}
+$('title').textContent='انتهت الجولة';$('msg').textContent='جمعت '+score+' تمرة';$('go').textContent='العب مرة ثانية';showBest();$('menu').hidden=false}
+function oval(px,py,rx,ry,col,a=0){g.fillStyle=col;g.beginPath();g.ellipse(px,py,rx,ry,a,0,7);g.fill()}
+function scene(){g.clearRect(0,0,W,H);
+g.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--sand');g.fillRect(0,H-50,W,50);
+g.fillStyle='#8a5a2b';g.fillRect(W-34,40,16,H-90);
+for(let i=0;i<7;i++){const a=i*Math.PI/6;oval(W-26-Math.cos(a)*55,45-Math.sin(a)*30,60,11,'#2f7d3b',a>1.57?Math.PI-a:a)}}
+function basket(){const y=H-80;g.fillStyle='#b5772f';g.beginPath();g.moveTo(x-42,y);g.lineTo(x+42,y);g.lineTo(x+28,y+40);g.lineTo(x-28,y+40);g.fill();
+g.fillStyle='#e0ab5c';g.fillRect(x-45,y-4,90,8);g.fillRect(x-35,y+18,70,4)}
+function frame(t){const dt=Math.min((t-last)/1000||0,.05);last=t;scene();
+if(on){
+if(key)target=x+key*60;
+target=Math.max(45,Math.min(W-45,target));x+=(target-x)*Math.min(1,dt*18);
+const speed=H*(.3+Math.min(score,80)*.006);
+if((spawn-=dt)<=0){spawn=Math.max(.35,.9-score*.008);
+const r=Math.random();items.push({x:25+Math.random()*(W-50),y:-20,type:r<.28?'rock':r>.96&&lives<3?'heart':'date'})}
+for(const o of items){const py=o.y;o.y+=speed*dt;
+if(py<H-68&&o.y>=H-90&&Math.abs(o.x-x)<50){o.hit=true;
+if(o.type==='date')score++;else if(o.type==='heart')lives++;else{lives--;navigator.vibrate&&navigator.vibrate(120)}}}
+items=items.filter(o=>!o.hit&&o.y<H-40);
+if(lives<=0)end();
+for(const o of items){
+if(o.type==='date'){oval(o.x,o.y,10,16,'#7a2e0e',.3);oval(o.x-3,o.y-5,3,6,'#c56a2b',.3)}
+else if(o.type==='rock'){oval(o.x,o.y,19,15,'#6b6b73');oval(o.x-5,o.y-5,7,5,'#9a9aa3')}
+else{g.font='28px system-ui';g.textAlign='center';g.fillText('❤️',o.x,o.y)}}
+g.fillStyle=getComputedStyle(document.body).color;g.font='bold 24px system-ui';g.direction='rtl';
+g.textAlign='right';g.fillText('التمر: '+score,W-60,110);
+g.textAlign='left';g.fillText('❤️'.repeat(Math.max(0,lives)),16,40)}
+basket();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
